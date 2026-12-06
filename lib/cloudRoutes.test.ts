@@ -160,7 +160,7 @@ describe('référencement : /cloud et /cloud/receptionist (méta en anglais), le
     expect(vite).not.toMatch(/'@type': 'Offer'|price:/);
   });
   it('sitemap, robots.txt, llms.txt', () => {
-    const xml = read('../public/sitemap.xml');
+    const xml = read('../public/sitemap-core.xml');
     expect(xml).toMatch(/<loc>https:\/\/harx\.ai\/cloud<\/loc>\s*<lastmod>/);
     expect(xml).toMatch(/<loc>https:\/\/harx\.ai\/cloud\/receptionist<\/loc>\s*<lastmod>/);
     expect(xml).not.toMatch(/harx\.ai\/telephony</);
