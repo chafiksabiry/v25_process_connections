@@ -26,7 +26,7 @@ describe('harx.ai/app : lien court de l’app HARX Nomad', () => {
   });
   it('iPhone → App Store, Android → page (Google Play ou APK), ordinateur → page', () => {
     expect(decide('ios', both)).toEqual({ kind: 'redirect', location: IOS });
-    expect(decide('android', both)).toEqual({ kind: 'page', platform: 'android' });
+    expect(decide('android', both)).toEqual({ kind: 'redirect', location: PLAY });
     expect(decide('desktop', both)).toEqual({ kind: 'page', platform: 'desktop' });
   });
   it('store non configuré : page, jamais de redirection ni de lien cassé', () => {
@@ -49,7 +49,7 @@ describe('harx.ai/app : lien court de l’app HARX Nomad', () => {
   });
   it('un seul store renseigné : le téléphone ne voit que le sien (iPhone avec seul Google Play : « pas encore disponible », jamais « bientôt »)', () => {
     const onlyPlay = storeLinks({ NOMAD_PLAY_STORE_URL: PLAY });
-    expect(decide('android', onlyPlay)).toEqual({ kind: 'page', platform: 'android' });
+    expect(decide('android', onlyPlay)).toEqual({ kind: 'redirect', location: PLAY });
     const iphone = renderPage('fr', 'ios', onlyPlay);
     expect(iphone).toContain(withLogo('L’app HARX Nomad n’est pas encore disponible pour votre téléphone.'));
     expect(iphone).not.toMatch(/[Bb]ientôt/);
@@ -98,21 +98,22 @@ describe('harx.ai/app : lien court de l’app HARX Nomad', () => {
     expect(playOnly).not.toContain('data-store="apk"');
     expect(storeLinks({ NOMAD_APK_URL: 'http://harx.ai/x.apk' }).apk).toBeNull();
   });
-  it('ordinateur : QR code de harx.ai/app et les trois choix ; logo NOMAD ; textes traduits', () => {
+  it('ordinateur : QR code de harx.ai/app, App Store et Google Play (l’APK seulement sans Google Play) ; logo NOMAD ; textes traduits', () => {
     const all = storeLinks({ NOMAD_APP_STORE_URL: IOS, NOMAD_PLAY_STORE_URL: PLAY, NOMAD_APK_URL: APK });
     const html = renderPage('fr', 'desktop', all);
     expect(html).toContain('data-qr="https://harx.ai/app"');
     expect(html).toContain(APP_QR_SVG);
-    expect(html).toContain('data-stores="ios,android,apk"');
+    expect(html).toContain('data-stores="ios,android"');
+    expect(html).not.toContain('data-store="apk"');
     expect(html).toContain('class="nomad"');
     expect(html).not.toContain('Bientôt');
-    for (const [l, apk] of [['en', 'Download directly (APK)'], ['es', 'Descargar directamente (APK)'], ['ar', 'التنزيل المباشر (APK)']] as const) expect(renderPage(l, 'desktop', all)).toContain(apk);
+    for (const [l, apk] of [['en', 'Download directly (APK)'], ['es', 'Descargar directamente (APK)'], ['ar', 'التنزيل المباشر (APK)']] as const) expect(renderPage(l, 'desktop', storeLinks({ NOMAD_APP_STORE_URL: IOS, NOMAD_APK_URL: APK }))).toContain(apk);
     expect(renderPage('fr', 'desktop', none)).not.toContain('data-qr');
   });
   it('la fonction de bord lit NOMAD_APK_URL', () => {
     expect(readFileSync(join(__dirname, '..', 'netlify', 'edge-functions', 'nomad-app.ts'), 'utf8')).toMatch(/NOMAD_APK_URL/);
   });
-  it('App Store pas encore disponible dans l’UE : pays exclus (Netlify geo), ni redirection ni bouton App Store ; Google Play et l’APK restent', () => {
+  it('App Store pas encore disponible dans l’UE : pays exclus (Netlify geo), ni redirection ni bouton App Store ; Google Play reste', () => {
     const all = storeLinks({ NOMAD_APP_STORE_URL: IOS, NOMAD_PLAY_STORE_URL: PLAY, NOMAD_APK_URL: APK });
     const EU = excludedCountries('FR, de ,IT,zz9');
     expect(EU).toEqual(['FR', 'DE', 'IT']);
@@ -124,7 +125,7 @@ describe('harx.ai/app : lien court de l’app HARX Nomad', () => {
     expect(decide('ios', fr)).toEqual({ kind: 'page', platform: 'ios' });
     const desk = renderPage('fr', 'desktop', fr);
     expect(desk).not.toContain('data-store="ios"');
-    expect(desk).toContain('data-stores="android,apk"');
+    expect(desk).toContain('data-stores="android"');
     expect(desk).toContain('data-ios=""');
     expect(renderPage('fr', 'ios', fr)).not.toContain('apps.apple.com');
     const fn = readFileSync(join(__dirname, '..', 'netlify', 'edge-functions', 'nomad-app.ts'), 'utf8');
