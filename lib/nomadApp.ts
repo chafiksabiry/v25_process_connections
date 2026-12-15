@@ -59,9 +59,13 @@ export function pickLang(acceptLanguage: string | null | undefined): Lang {
 
 export type Decision = { kind: 'redirect'; location: string } | { kind: 'page'; platform: Platform };
 
-/** iPhone : redirection vers l'App Store. Android : toujours la page (Google Play OU téléchargement direct). Ordinateur : la page. */
+/**
+ * iPhone : redirection vers l'App Store. Android : redirection vers Google Play (décision du 15/12/2026 : accès direct aux stores) ;
+ * la page n'est montrée sur Android que si Google Play n'est pas configuré (téléchargement direct). Ordinateur : la page.
+ */
 export function decide(platform: Platform, links: StoreLinks): Decision {
   if (platform === 'ios' && links.ios) return { kind: 'redirect', location: links.ios };
+  if (platform === 'android' && links.android) return { kind: 'redirect', location: links.android };
   return { kind: 'page', platform };
 }
 
@@ -111,12 +115,12 @@ export function renderPage(lang: Lang, platform: Platform, links: StoreLinks): s
       ? [`<h1>${withLogo(t.title)}</h1>`, `<p class="lead">${withLogo(t.choose)}</p>`, `<div class="choices">`, links.android ? badge('android', links.android) : '', links.apk ? apkChoice(links.apk) : '', `</div>`].join('\n')
       : `<h1>${withLogo(t.title)}</h1>\n<p class="lead">${withLogo(t.none)}</p>`;
   } else {
-    shown = (['ios', 'android', 'apk'] as const).filter((s) => links[s]);
+    shown = (['ios', 'android', 'apk'] as const).filter((s) => links[s] && !(s === 'apk' && links.android));
     body = [
       `<h1>${withLogo(t.title)}</h1>`,
       `<div data-desktop>`,
       `<p class="lead">${withLogo(any ? t.ready : t.noneAll)}</p>`,
-      any ? `<div class="desk"><figure class="qr" data-qr="https://harx.ai/app">${APP_QR_SVG}<figcaption>${esc(t.scan)}</figcaption></figure><div class="choices">${links.ios ? badge('ios', links.ios) : ''}${links.android ? badge('android', links.android) : ''}${links.apk ? apkChoice(links.apk) : ''}</div></div>` : '',
+      any ? `<div class="desk"><figure class="qr" data-qr="https://harx.ai/app">${APP_QR_SVG}<figcaption>${esc(t.scan)}</figcaption></figure><div class="choices">${links.ios ? badge('ios', links.ios) : ''}${links.android ? badge('android', links.android) : ''}${links.apk && !links.android ? apkChoice(links.apk) : ''}</div></div>` : '',
       any ? `<p class="note">${esc(t.phone)}</p>` : '',
       `</div>`,
       `<div data-ipad hidden><p class="lead">${withLogo(links.ios ? t.ready : t.none)}</p></div>`,
