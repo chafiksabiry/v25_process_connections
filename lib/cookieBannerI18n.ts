@@ -13,6 +13,8 @@ import { resolveDefaultLang } from './defaultLang';
 
 export type CookieBannerTexts = {
   title: string;
+  /** Une ligne, dans la barre ; `body` est le texte complet, dans « Personnaliser ». */
+  short: string;
   body: string;
   refuse: string;
   accept: string;
@@ -26,6 +28,7 @@ export type CookieBannerTexts = {
 export const COOKIE_BANNER_TEXTS: Record<SiteLang, CookieBannerTexts> = {
   fr: {
     title: 'Vos préférences de cookies',
+    short: 'Cookies d’audience et de publicité.',
     body:
       "Nous utilisons des cookies pour mesurer l'audience du site et, avec votre accord, l'efficacité de nos publicités. Les cookies strictement nécessaires (connexion, sécurité) sont toujours actifs.",
     refuse: 'Tout refuser',
@@ -38,6 +41,7 @@ export const COOKIE_BANNER_TEXTS: Record<SiteLang, CookieBannerTexts> = {
   },
   en: {
     title: 'Your cookie preferences',
+    short: 'Analytics and advertising cookies.',
     body:
       'We use cookies to measure site traffic and, with your consent, the effectiveness of our advertising. Strictly necessary cookies (login, security) are always active.',
     refuse: 'Reject all',
@@ -50,6 +54,7 @@ export const COOKIE_BANNER_TEXTS: Record<SiteLang, CookieBannerTexts> = {
   },
   es: {
     title: 'Sus preferencias de cookies',
+    short: 'Cookies de audiencia y publicidad.',
     body:
       'Utilizamos cookies para medir la audiencia del sitio y, con su consentimiento, la eficacia de nuestra publicidad. Las cookies estrictamente necesarias (inicio de sesión, seguridad) están siempre activas.',
     refuse: 'Rechazar todo',
@@ -62,6 +67,7 @@ export const COOKIE_BANNER_TEXTS: Record<SiteLang, CookieBannerTexts> = {
   },
   ar: {
     title: 'تفضيلاتك بشأن ملفات تعريف الارتباط',
+    short: 'ملفات ارتباط للقياس والإعلانات.',
     body:
       'نستخدم ملفات تعريف الارتباط لقياس جمهور الموقع، وبموافقتك، لقياس فعالية إعلاناتنا. ملفات تعريف الارتباط الضرورية للغاية (تسجيل الدخول، الأمان) مفعّلة دائمًا.',
     refuse: 'رفض الكل',

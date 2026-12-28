@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 import {
@@ -9,9 +9,24 @@ import {
 } from '../lib/consent';
 import { cookieBannerDir, cookiePolicyHref, COOKIE_BANNER_TEXTS, readCookieBannerLang } from '../lib/cookieBannerI18n';
 
+const linkButton: React.CSSProperties = {
+  padding: 0,
+  border: 0,
+  background: 'none',
+  color: '#ffffff',
+  font: 'inherit',
+  textDecoration: 'underline',
+  cursor: 'pointer',
+};
+
+/** Hauteur occupée en bas de l'écran par la barre : les pages s'en servent pour garder leurs boutons visibles au-dessus. */
+const HEIGHT_VAR = '--harx-cookie-h';
+/** Présent sur <html> tant que la barre est affichée : le bouton WhatsApp s'efface (il recouvrirait les boutons de la page). */
+const OPEN_ATTR = 'data-cookie-bar';
+
 const buttonBase: React.CSSProperties = {
-  flex: '1 1 140px',
-  padding: '10px 16px',
+  flex: '1 1 120px',
+  padding: '9px 14px',
   borderRadius: 8,
   fontSize: 14,
   fontWeight: 600,
@@ -22,6 +37,9 @@ const buttonBase: React.CSSProperties = {
 };
 
 /**
+ * Barre fine en bas de l'écran (28/12/2026) : l'ancien panneau couvrait près de la moitié d'un écran de mobile et cachait le bouton du quiz
+ * et de l'inscription. « Refuser » et « Accepter » ont la même taille et la même couleur ; le texte complet et les catégories sont dans
+ * « Personnaliser ».
  * Rendu dans <body> via un portail : le #root de l'hôte est écrêté (clip) quand il ne contient
  * aucune page hôte, ce qui masquerait un élément fixe rendu à l'intérieur.
  */
@@ -58,6 +76,27 @@ export default function CookieBanner() {
     return () => window.removeEventListener(CONSENT_OPEN_EVENT, onOpen);
   }, []);
 
+  const barRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = barRef.current;
+    // Panneau « Personnaliser » ouvert : la page n'a pas à remonter ses boutons.
+    if (!open || customizing || !el) return;
+    const root = document.documentElement;
+    const measure = () => root.style.setProperty(HEIGHT_VAR, `${Math.ceil(el.getBoundingClientRect().height)}px`);
+    measure();
+    root.setAttribute(OPEN_ATTR, '');
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    observer?.observe(el);
+    const padding = document.body.style.paddingBottom;
+    document.body.style.paddingBottom = `var(${HEIGHT_VAR})`;
+    return () => {
+      observer?.disconnect();
+      root.style.removeProperty(HEIGHT_VAR);
+      root.removeAttribute(OPEN_ATTR);
+      document.body.style.paddingBottom = padding;
+    };
+  }, [open, customizing]);
+
   const choose = (choice: ConsentChoice) => {
     setOpen(false);
     setCustomizing(false);
@@ -69,6 +108,7 @@ export default function CookieBanner() {
 
   return createPortal(
     <div
+      ref={barRef}
       role="dialog"
       aria-modal="false"
       aria-label={t.title}
@@ -77,67 +117,54 @@ export default function CookieBanner() {
       data-testid="cookie-banner"
       style={{
         position: 'fixed',
-        left: 12,
-        right: 12,
-        bottom: 12,
-        margin: '0 auto',
-        maxWidth: 760,
+        left: 0,
+        right: 0,
+        bottom: 0,
         zIndex: 2147483000,
+        boxSizing: 'border-box',
+        maxHeight: '80vh',
+        overflowY: 'auto',
+        padding: '10px 14px calc(10px + env(safe-area-inset-bottom, 0px))',
         background: '#111827',
         color: '#ffffff',
-        borderRadius: 12,
-        padding: 20,
-        boxShadow: '0 10px 30px rgba(0,0,0,0.35)',
+        boxShadow: '0 -6px 20px rgba(0,0,0,0.3)',
         fontFamily: 'system-ui, sans-serif',
         fontSize: 14,
-        lineHeight: 1.5,
+        lineHeight: 1.4,
       }}
     >
-      <strong style={{ display: 'block', fontSize: 16, marginBottom: 6 }}>{t.title}</strong>
-      <p style={{ margin: '0 0 12px' }}>
-        {t.body}{' '}
-        <a href={cookiesHref} style={{ color: '#ffffff', textDecoration: 'underline' }}>
-          {t.more}
-        </a>
-      </p>
-
-      {customizing && (
-        <div style={{ margin: '0 0 12px' }}>
-          <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginBottom: 8 }}>
-            <input
-              type="checkbox"
-              checked={draft.analytics}
-              onChange={(e) => setDraft({ ...draft, analytics: e.target.checked })}
-            />
-            <span>{t.analytics}</span>
-          </label>
-          <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-            <input
-              type="checkbox"
-              checked={draft.marketing}
-              onChange={(e) => setDraft({ ...draft, marketing: e.target.checked })}
-            />
-            <span>{t.marketing}</span>
-          </label>
-        </div>
-      )}
-
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-        <button type="button" style={buttonBase} onClick={() => choose({ analytics: false, marketing: false })}>
-          {t.refuse}
-        </button>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 20px', maxWidth: 1100, margin: '0 auto' }}>
         {customizing ? (
-          <button type="button" style={buttonBase} onClick={() => choose(draft)}>
-            {t.save}
-          </button>
+          <div style={{ flex: '1 1 100%' }}>
+            <strong style={{ display: 'block', fontSize: 16, marginBottom: 6 }}>{t.title}</strong>
+            <p style={{ margin: '0 0 12px' }}>
+              {t.body}{' '}
+              <a href={cookiesHref} style={{ color: '#ffffff', textDecoration: 'underline' }}>{t.more}</a>
+            </p>
+            <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginBottom: 8 }}>
+              <input type="checkbox" checked={draft.analytics} onChange={(e) => setDraft({ ...draft, analytics: e.target.checked })} />
+              <span>{t.analytics}</span>
+            </label>
+            <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+              <input type="checkbox" checked={draft.marketing} onChange={(e) => setDraft({ ...draft, marketing: e.target.checked })} />
+              <span>{t.marketing}</span>
+            </label>
+          </div>
         ) : (
-          <button type="button" style={buttonBase} onClick={() => setCustomizing(true)}>
-            {t.customize}
-          </button>
+          <p style={{ flex: '1 1 300px', margin: 0 }}>
+            {t.short}{' '}
+            <button type="button" style={linkButton} onClick={() => setCustomizing(true)}>{t.customize}</button>
+            {' · '}
+            <a href={cookiesHref} style={{ color: '#ffffff', textDecoration: 'underline', whiteSpace: 'nowrap' }}>{t.more}</a>
+          </p>
         )}
-        <button type="button" style={buttonBase} onClick={() => choose({ analytics: true, marketing: true })}>
-          {t.accept}
-        </button>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, flex: '1 1 300px' }}>
+          <button type="button" style={buttonBase} onClick={() => choose({ analytics: false, marketing: false })}>{t.refuse}</button>
+          {customizing && (
+            <button type="button" style={buttonBase} onClick={() => choose(draft)}>{t.save}</button>
+          )}
+          <button type="button" style={buttonBase} onClick={() => choose({ analytics: true, marketing: true })}>{t.accept}</button>
+        </div>
       </div>
     </div>,
     document.body
