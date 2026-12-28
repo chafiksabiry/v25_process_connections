@@ -60,6 +60,7 @@ const CSS = `
 .harx-wa-fab--compact{width:56px;padding:0;justify-content:center}
 .harx-wa-fab--compact[dir="rtl"]{padding:0}
 .harx-wa-fab--compact .harx-wa-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+html[data-cookie-bar] .harx-wa-fab{display:none}
 @media print{.harx-wa-fab{display:none}}
 `;
 
