@@ -17,11 +17,14 @@
  * Les micro-apps déclenchent la conversion par un évènement DOM :
  *   window.dispatchEvent(new CustomEvent('harx:conversion', { detail: { name: 'sign_up', userType } }))
  *   avec userType = 'rep' | 'company' | 'call-center'.
+ * Abonnement payé : detail = { name: 'purchase', eventId: <paiement>, offer, value, currency } -> évènement Meta « Purchase », une seule
+ * fois par paiement, sur harx.ai seulement (les paiements de test de la recette ne doivent pas compter), avec le même consentement.
  */
 import { GA_MEASUREMENT_ID } from './constants';
+import { metaPurchaseArgs, type PurchaseDetail } from './metaPurchase';
 import { CONSENT_EVENT, readConsent, type ConsentChoice } from '../consent';
 
-type ConversionDetail = { name?: string; userType?: string; eventId?: string };
+type ConversionDetail = { name?: string; userType?: string } & PurchaseDetail;
 
 type AdWindow = Window & {
   gtag?: (...args: unknown[]) => void;
@@ -113,8 +116,18 @@ export function trackAdPlatformsPageView(): void {
   if (META_PIXEL_ID && typeof w.fbq === 'function') w.fbq('track', 'PageView');
 }
 
+const sentPurchases = new Set<string>();
+
+function onPurchase(detail: ConversionDetail): void {
+  const args = metaPurchaseArgs(detail, window.location.hostname);
+  if (!args || !META_PIXEL_ID || typeof w.fbq !== 'function' || sentPurchases.has(detail.eventId!)) return;
+  sentPurchases.add(detail.eventId!);
+  w.fbq(...args);
+}
+
 function onConversion(event: Event): void {
   const detail = ((event as CustomEvent<ConversionDetail>).detail ?? {}) as ConversionDetail;
+  if (detail.name === 'purchase') return onPurchase(detail);
   if (detail.name !== 'sign_up') return;
   const userType = detail.userType ?? 'unknown';
   const kind = toUserKind(userType);
